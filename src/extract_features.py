@@ -1,3 +1,27 @@
+"""
+Handcrafted acoustic feature extraction (212-dimensional).
+
+Purpose:
+    Read each WAV file from data/leak, data/no_leak, and data/noise, extract a
+    fixed-length 212-dimensional feature vector per clip, and save the full
+    feature matrix and metadata for downstream training/evaluation.
+
+Key protocol (must remain unchanged):
+    - Sample rate: 8000 Hz
+    - Expected clip length: 1 second (8000 samples)
+    - STFT: n_fft=256, win_length=256, hop_length=80, Hann window, center=False
+    - Mel bands: 40 (20-4000 Hz)
+    - MFCC: 20 coefficients (+ delta + delta2), each summarized by mean/std
+    - Log-Mel: 40 bands summarized by mean/std
+    - Extra features: centroid, bandwidth, rolloff(0.85), flatness, ZCR, RMS
+    - Total features: 212
+    - DC offset is removed; peak normalization is NOT applied (to preserve
+      amplitude/energy differences relevant to leak detection).
+
+How to run:
+    python src/extract_features.py
+"""
+
 from pathlib import Path
 from typing import List, Tuple
 
@@ -7,32 +31,27 @@ import pandas as pd
 
 
 # ============================================================
-# 路径配置
+# Path configuration
 # ============================================================
 
-# 当前脚本位置：
-# <repo>/src/extract_features.py
-#
-# 项目根目录：
-# <repo>
+# This script: <repo>/src/extract_features.py
+# Project root: <repo>
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-# 数据目录：
-# <repo>/data
+# Raw audio directory: <repo>/data
 DATA_ROOT = PROJECT_ROOT / "data"
 
-# 特征输出目录：
-# <repo>/features
+# Feature output directory: <repo>/features
 OUTPUT_ROOT = PROJECT_ROOT / "features"
 
 
 # ============================================================
-# 二分类标签配置
+# Binary label configuration
 # ============================================================
 
-# leak：泄漏，标签为 1
-# no_leak：不泄漏，标签为 0
-# noise：环境噪声，也归入不泄漏，标签为 0
+# leak    -> 1 (leak)
+# no_leak -> 0 (non-leak)
+# noise   -> 0 (environmental noise, grouped with non-leak)
 CLASS_TO_LABEL = {
     "leak": 1,
     "no_leak": 0,
@@ -46,25 +65,23 @@ LABEL_NAMES = {
 
 
 # ============================================================
-# 音频和特征参数
+# Audio and feature parameters
 # ============================================================
 
 EXPECTED_SAMPLE_RATE = 8000
 
-# 8000 Hz 采样率下：
-# 256 个采样点约为 32 ms
-# 80 个采样点约为 10 ms
+# At 8000 Hz: 256 samples ~= 32 ms, 80 samples ~= 10 ms
 N_FFT = 256
 WIN_LENGTH = 256
 HOP_LENGTH = 80
 
-# Mel 频带数量
+# Number of Mel bands
 N_MELS = 40
 
-# MFCC 系数数量
+# Number of MFCC coefficients
 N_MFCC = 20
 
-# 频率范围
+# Frequency range (Hz)
 FMIN = 20.0
 FMAX = 4000.0
 
@@ -74,11 +91,11 @@ def summarize_feature(
     prefix: str,
 ) -> Tuple[List[float], List[str]]:
     """
-    将时序特征转换为固定长度向量。
+    Convert a time-series feature matrix into a fixed-length vector.
 
-    对每个特征通道计算：
-    1. 时间均值
-    2. 时间标准差
+    For each channel, compute:
+    1. Mean over time
+    2. Standard deviation over time
     """
     feature = np.asarray(feature, dtype=np.float32)
 
@@ -123,7 +140,7 @@ def calculate_delta(
     order: int,
 ) -> np.ndarray:
     """
-    计算 MFCC 的一阶或二阶差分特征。
+    Compute first- or second-order delta features for MFCCs.
     """
     frame_count = feature.shape[1]
 
@@ -132,7 +149,7 @@ def calculate_delta(
 
     width = min(9, frame_count)
 
-    # librosa 要求 width 为奇数
+    # librosa requires width to be odd
     if width % 2 == 0:
         width -= 1
 
@@ -151,36 +168,23 @@ def extract_features(
     wav_path: Path,
 ) -> Tuple[np.ndarray, List[str]]:
     """
-    从一个 WAV 文件中提取固定长度特征向量。
+    Extract a fixed-length 212-dimensional feature vector from one WAV file.
 
-    特征维度：
-
-    MFCC：
-        20 × 均值和标准差 = 40
-
-    MFCC 一阶差分：
-        20 × 均值和标准差 = 40
-
-    MFCC 二阶差分：
-        20 × 均值和标准差 = 40
-
-    Log-Mel：
-        40 × 均值和标准差 = 80
-
-    其他特征：
-        频谱重心          2
-        频谱带宽          2
-        频谱滚降点        2
-        频谱平坦度        2
-        过零率            2
-        RMS 能量          2
-
-    最终总维度：
-        212
+    Feature layout:
+        MFCC (20 x mean/std)        = 40
+        MFCC delta (20 x mean/std)  = 40
+        MFCC delta2 (20 x mean/std) = 40
+        Log-Mel (40 x mean/std)     = 80
+        Spectral centroid mean/std  = 2
+        Spectral bandwidth mean/std = 2
+        Spectral rolloff mean/std   = 2
+        Spectral flatness mean/std  = 2
+        Zero-crossing rate mean/std = 2
+        RMS energy mean/std         = 2
+        Total                       = 212
     """
 
-    # sr=None：保留 WAV 原始采样率
-    # mono=True：读取为单声道
+    # sr=None keeps original sample rate; mono=True mixes to mono
     y, sample_rate = librosa.load(
         wav_path,
         sr=None,
@@ -189,23 +193,22 @@ def extract_features(
     )
 
     if y.size == 0:
-        raise ValueError("音频为空")
+        raise ValueError("Audio is empty")
 
     if sample_rate != EXPECTED_SAMPLE_RATE:
         raise ValueError(
-            f"采样率异常：期望 {EXPECTED_SAMPLE_RATE} Hz，"
-            f"实际 {sample_rate} Hz"
+            f"Unexpected sample rate: expected {EXPECTED_SAMPLE_RATE} Hz, "
+            f"got {sample_rate} Hz"
         )
 
     if not np.all(np.isfinite(y)):
-        raise ValueError("音频中存在 NaN 或无穷值")
+        raise ValueError("Audio contains NaN or infinite values")
 
-    # 去除直流偏置
-    # 不进行峰值归一化，以保留泄漏声音的能量差异
+    # Remove DC offset. Do not peak-normalize (preserves energy differences).
     y = y - np.mean(y)
 
     # ========================================================
-    # 短时傅里叶变换
+    # Short-time Fourier transform (STFT)
     # ========================================================
 
     stft = librosa.stft(
@@ -221,7 +224,7 @@ def extract_features(
     power = magnitude ** 2
 
     # ========================================================
-    # Log-Mel 频谱
+    # Log-Mel spectrogram
     # ========================================================
 
     mel_power = librosa.feature.melspectrogram(
@@ -239,7 +242,7 @@ def extract_features(
     )
 
     # ========================================================
-    # MFCC 及其差分
+    # MFCC and delta features
     # ========================================================
 
     mfcc = librosa.feature.mfcc(
@@ -260,7 +263,7 @@ def extract_features(
     )
 
     # ========================================================
-    # 频谱特征
+    # Spectral features
     # ========================================================
 
     spectral_centroid = librosa.feature.spectral_centroid(
@@ -284,7 +287,7 @@ def extract_features(
     )
 
     # ========================================================
-    # 时域特征
+    # Time-domain features
     # ========================================================
 
     zero_crossing_rate = librosa.feature.zero_crossing_rate(
@@ -302,7 +305,7 @@ def extract_features(
     )
 
     # ========================================================
-    # 转换为固定长度向量
+    # Convert to fixed-length vector
     # ========================================================
 
     feature_values: List[float] = []
@@ -344,7 +347,7 @@ def extract_features(
 
     if vector.shape[0] != 212:
         raise ValueError(
-            f"特征维度异常：期望 212，实际 {vector.shape[0]}"
+            f"Unexpected feature dimension: expected 212, got {vector.shape[0]}"
         )
 
     return vector, feature_names
@@ -354,7 +357,7 @@ def collect_wav_files(
     class_directory: Path,
 ) -> List[Path]:
     """
-    递归查找目录中的所有 WAV 文件。
+    Recursively collect WAV files under a class directory.
     """
     wav_files = [
         path
@@ -367,17 +370,15 @@ def collect_wav_files(
 
 def main() -> None:
     print("=" * 70)
-    print("WAV 二分类特征提取")
+    print("WAV binary feature extraction")
     print("=" * 70)
 
-    print(f"项目目录：{PROJECT_ROOT}")
-    print(f"数据目录：{DATA_ROOT}")
-    print(f"输出目录：{OUTPUT_ROOT}")
+    print(f"Project root: {PROJECT_ROOT}")
+    print(f"Data directory: {DATA_ROOT}")
+    print(f"Output directory: {OUTPUT_ROOT}")
 
     if not DATA_ROOT.exists():
-        raise FileNotFoundError(
-            f"找不到数据目录：{DATA_ROOT}"
-        )
+        raise FileNotFoundError(f"Data directory not found: {DATA_ROOT}")
 
     OUTPUT_ROOT.mkdir(
         parents=True,
@@ -395,16 +396,14 @@ def main() -> None:
     total_success = 0
 
     # ========================================================
-    # 遍历 leak、no_leak、noise 三个原始文件夹
+    # Iterate over source folders: leak, no_leak, noise
     # ========================================================
 
     for source_class, label_id in CLASS_TO_LABEL.items():
         class_directory = DATA_ROOT / source_class
 
         if not class_directory.exists():
-            raise FileNotFoundError(
-                f"找不到类别目录：{class_directory}"
-            )
+            raise FileNotFoundError(f"Class directory not found: {class_directory}")
 
         wav_files = collect_wav_files(
             class_directory
@@ -416,9 +415,9 @@ def main() -> None:
 
         print()
         print("-" * 70)
-        print(f"原始类别：{source_class}")
-        print(f"二分类标签：{label_id} ({label_name})")
-        print(f"WAV 文件数量：{len(wav_files)}")
+        print(f"Source class: {source_class}")
+        print(f"Binary label: {label_id} ({label_name})")
+        print(f"WAV file count: {len(wav_files)}")
         print("-" * 70)
 
         for index, wav_path in enumerate(
@@ -434,9 +433,7 @@ def main() -> None:
                     reference_feature_names = feature_names
 
                 elif feature_names != reference_feature_names:
-                    raise ValueError(
-                        "不同音频文件生成的特征名称不一致"
-                    )
+                    raise ValueError("Feature names are inconsistent across files")
 
                 relative_path = wav_path.relative_to(
                     PROJECT_ROOT
@@ -490,7 +487,7 @@ def main() -> None:
                 or index == len(wav_files)
             ):
                 print(
-                    f"\r已处理：{index}/{len(wav_files)}",
+                    f"\rProcessed: {index}/{len(wav_files)}",
                     end="",
                     flush=True,
                 )
@@ -498,17 +495,13 @@ def main() -> None:
         print()
 
     if not all_vectors:
-        raise RuntimeError(
-            "没有成功提取任何音频特征"
-        )
+        raise RuntimeError("No audio features were extracted successfully")
 
     if reference_feature_names is None:
-        raise RuntimeError(
-            "没有生成特征名称"
-        )
+        raise RuntimeError("No feature names were generated")
 
     # ========================================================
-    # 构建特征矩阵和标签数组
+    # Build feature matrix and label array
     # ========================================================
 
     X = np.vstack(
@@ -524,7 +517,7 @@ def main() -> None:
     )
 
     # ========================================================
-    # 保存 NumPy 文件
+    # Save NumPy arrays
     # ========================================================
 
     np.save(
@@ -538,7 +531,7 @@ def main() -> None:
     )
 
     # ========================================================
-    # 保存完整特征 CSV
+    # Save full feature CSV
     # ========================================================
 
     feature_dataframe = pd.DataFrame(
@@ -552,7 +545,7 @@ def main() -> None:
     )
 
     # ========================================================
-    # 保存文件和标签对应关系
+    # Save metadata (file-to-label mapping)
     # ========================================================
 
     metadata_dataframe = pd.DataFrame(
@@ -566,7 +559,7 @@ def main() -> None:
     )
 
     # ========================================================
-    # 保存二分类标签定义
+    # Save binary label definition
     # ========================================================
 
     label_dataframe = pd.DataFrame(
@@ -586,7 +579,7 @@ def main() -> None:
     )
 
     # ========================================================
-    # 保存原始文件夹到二分类标签的映射
+    # Save source-folder to binary-label mapping
     # ========================================================
 
     source_class_dataframe = pd.DataFrame(
@@ -607,7 +600,7 @@ def main() -> None:
     )
 
     # ========================================================
-    # 保存特征列名称
+    # Save feature names
     # ========================================================
 
     with open(
@@ -619,7 +612,7 @@ def main() -> None:
             file.write(feature_name + "\n")
 
     # ========================================================
-    # 保存失败文件记录
+    # Save failed file log (if any)
     # ========================================================
 
     failure_path = OUTPUT_ROOT / "failed_files.csv"
@@ -638,26 +631,26 @@ def main() -> None:
         )
 
     # ========================================================
-    # 输出最终结果
+    # Print summary
     # ========================================================
 
     print()
     print("=" * 70)
-    print("特征提取完成")
+    print("Feature extraction complete")
     print("=" * 70)
 
-    print(f"发现文件数：{total_discovered}")
-    print(f"成功文件数：{total_success}")
-    print(f"失败文件数：{len(failed_rows)}")
+    print(f"Files discovered: {total_discovered}")
+    print(f"Files processed successfully: {total_success}")
+    print(f"Files failed: {len(failed_rows)}")
 
     print()
-    print(f"特征矩阵 X：{X.shape}")
-    print(f"标签数组 y：{y.shape}")
-    print(f"特征数据类型：{X.dtype}")
-    print(f"标签数据类型：{y.dtype}")
+    print(f"Feature matrix X: {X.shape}")
+    print(f"Label array y: {y.shape}")
+    print(f"Feature dtype: {X.dtype}")
+    print(f"Label dtype: {y.dtype}")
 
     print()
-    print("二分类标签数量：")
+    print("Binary label counts:")
 
     unique_labels, counts = np.unique(
         y,
@@ -672,11 +665,11 @@ def main() -> None:
         label_name = LABEL_NAMES[label_id]
 
         print(
-            f"  {label_name} ({label_id})：{count}"
+            f"  {label_name} ({label_id}): {count}"
         )
 
     print()
-    print("输出文件：")
+    print("Output files:")
     print(f"  {OUTPUT_ROOT / 'X.npy'}")
     print(f"  {OUTPUT_ROOT / 'y.npy'}")
     print(f"  {OUTPUT_ROOT / 'features.csv'}")
@@ -689,17 +682,17 @@ def main() -> None:
         print(f"  {failure_path}")
 
     print()
-    print("前 10 个特征名称：")
+    print("First 10 feature names:")
 
     for name in reference_feature_names[:10]:
         print(f"  {name}")
 
     print()
-    print("标签定义：")
-    print("  0 = no_leak，不泄漏")
-    print("  1 = leak，泄漏")
+    print("Label definition:")
+    print("  0 = no_leak (non-leak)")
+    print("  1 = leak")
     print()
-    print("原始类别合并规则：")
+    print("Source class merge rule:")
     print("  leak    -> 1")
     print("  no_leak -> 0")
     print("  noise   -> 0")

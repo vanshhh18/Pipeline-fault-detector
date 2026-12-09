@@ -1,3 +1,11 @@
+"""
+Threshold fairness/sensitivity audit.
+
+Purpose:
+    Compare fixed threshold behavior against alternative threshold choices using
+    saved OOF/test predictions and report fairness/consistency metrics.
+"""
+
 from __future__ import annotations
 
 """

@@ -1,3 +1,12 @@
+"""
+Calibration/reliability audit for saved prediction outputs.
+
+Purpose:
+    Load saved model probabilities (OOF/test as available) and compute
+    calibration metrics (Brier, log-loss, ECE/MCE-style bins, slope/intercept)
+    without retraining models.
+"""
+
 from __future__ import annotations
 
 import json

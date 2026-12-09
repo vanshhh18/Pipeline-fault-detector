@@ -1,3 +1,11 @@
+"""
+Extra LOCO transfer baselines (MLP+2D CNN and fine-tuned wav2vec2).
+
+Purpose:
+    Extend LOCO evaluation with additional deep baselines. Supports --skip-w2v2.
+    This script is compute-heavy.
+"""
+
 from __future__ import annotations
 
 """

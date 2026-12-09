@@ -18,3 +18,9 @@ __pycache__/
 
 # editor
 .vscode/
+model/
+venv/
+COLAB_TRAINING_GUIDE.md
+colab.md
+VIVA_PREPARATION.md
+tmp_check.txt

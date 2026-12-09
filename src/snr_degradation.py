@@ -1,3 +1,11 @@
+"""
+Post-freeze additive-noise robustness evaluation.
+
+Purpose:
+    Apply white/pink noise at configured SNR levels to fixed verification
+    waveforms and measure degradation of the frozen models/fusion without
+    retraining.
+"""
 from __future__ import annotations
 
 """

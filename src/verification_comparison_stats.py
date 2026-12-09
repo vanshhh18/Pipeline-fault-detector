@@ -1,3 +1,11 @@
+"""
+Statistics-only comparison of frozen verification predictions.
+
+Purpose:
+    Compare P0 (ours) against ablation pairs (P1-P5) using exact McNemar tests,
+    group-cluster bootstrap confidence intervals, and calibration/error metrics.
+    No model retraining is performed.
+"""
 from __future__ import annotations
 
 import argparse

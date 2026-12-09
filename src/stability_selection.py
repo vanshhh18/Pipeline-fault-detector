@@ -1,3 +1,10 @@
+"""
+Repeated grouped stability selection for model/fusion choice.
+
+Purpose:
+    Repeat training-only OOF evaluation across multiple partitions/seeds to
+    measure how stably each model/pair is selected. Supports the frozen protocol.
+"""
 from __future__ import annotations
 
 import argparse

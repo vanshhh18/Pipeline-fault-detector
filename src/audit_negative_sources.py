@@ -1,3 +1,11 @@
+"""
+Negative-source sensitivity audit.
+
+Purpose:
+    Evaluate how the frozen predictions behave across negative-source subsets
+    (e.g., no_leak vs noise) using saved fixed-verification predictions.
+"""
+
 from __future__ import annotations
 
 import json

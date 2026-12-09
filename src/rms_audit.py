@@ -1,3 +1,12 @@
+"""
+RMS-only ablation audit.
+
+Purpose:
+    Test a simple RMS-energy baseline under the same group-aware split logic to
+    quantify how much performance comes from loudness alone versus richer
+    acoustic features.
+"""
+
 from __future__ import annotations
 
 """

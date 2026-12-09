@@ -1,3 +1,12 @@
+"""
+Fixed-test verification for ablation fusion pairs (P1-P5).
+
+Purpose:
+    Evaluate frozen ablation fusion pairs on the fixed 200-sample verification
+    set, reusing frozen SVM/CNN1D artifacts and training remaining branches as
+    defined by the original protocol.
+"""
+
 from __future__ import annotations
 
 import argparse

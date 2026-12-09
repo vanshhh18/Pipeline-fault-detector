@@ -1,3 +1,11 @@
+"""
+Pretrained wav2vec2 baseline evaluation.
+
+Purpose:
+    Run a wav2vec2-based baseline (feature extraction / fine-tuning workflow as
+    implemented) for comparison against the handcrafted+CNN fusion pipeline.
+"""
+
 from __future__ import annotations
 
 """

@@ -1,3 +1,11 @@
+"""
+Training-only heterogeneous fusion pair search.
+
+Purpose:
+    Evaluate candidate handcrafted+deep fusion pairs using training-only OOF
+    probabilities (with nested Platt calibration for SVM) and select fusion
+    settings without touching the fixed verification partition.
+"""
 from __future__ import annotations
 
 import argparse

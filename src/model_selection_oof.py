@@ -1,3 +1,14 @@
+"""
+Training-only, group-aware OOF model selection (core shared module).
+
+Purpose:
+    Compare 7 candidate models on the 800-sample training partition using
+    StratifiedGroupKFold OOF evaluation. This script also defines reusable
+    model architectures/preprocessing helpers that other scripts import.
+
+Important:
+    This script must NOT read test/verification files. It is training-only.
+"""
 from __future__ import annotations
 
 import argparse

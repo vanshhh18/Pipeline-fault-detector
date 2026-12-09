@@ -1,3 +1,10 @@
+"""
+Leave-one-region-out (LORO) cross-zone generalization evaluation.
+
+Purpose:
+    Hold out one region/zone at a time to test transfer to unseen regions.
+"""
+
 from __future__ import annotations
 
 """

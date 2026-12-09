@@ -1,3 +1,17 @@
+"""
+Frozen verification of the selected RBF-SVM + 1D CNN fusion (main result).
+
+Purpose:
+    Train/calibrate the selected branches on the 800-sample training partition,
+    freeze all parameters, then evaluate once on the fixed 200-sample
+    verification partition. No tuning is performed on the verification set.
+
+Frozen protocol (must not change):
+    - SVM weight = 0.55, CNN1D weight = 0.45
+    - Decision threshold = 0.520
+    - Seed = 42, folds = 5 (training-only OOF for SVM Platt calibration)
+    - CNN1D trained for 40 epochs on full training set
+"""
 from __future__ import annotations
 
 import argparse

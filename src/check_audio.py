@@ -1,3 +1,20 @@
+"""
+Audio dataset sanity-check utility.
+
+Purpose:
+    Scan the three raw audio folders (leak / no_leak / noise), count WAV files,
+    and report sample rate, channel count, bit-depth subtype, and duration
+    statistics. This script is read-only and does not modify any data.
+
+How to run:
+    python src/check_audio.py
+
+Expected dataset layout:
+    data/leak/*.wav
+    data/no_leak/*.wav
+    data/noise/*.wav
+"""
+
 from collections import Counter
 from pathlib import Path
 
@@ -14,7 +31,19 @@ FOLDERS = {
 
 
 def find_wav_files(folder: Path) -> list[Path]:
-    """递归查找所有 WAV 文件，兼容 .wav 和 .WAV。"""
+    """
+    Purpose:
+        Recursively find all WAV files under a folder.
+
+    Parameters:
+        folder: Directory to search.
+
+    Returns:
+        A list of Path objects for files ending with .wav (case-insensitive).
+
+    Note:
+        The recursive search is tolerant of nested folders and .WAV/.wav casing.
+    """
     return [
         path
         for path in folder.rglob("*")
@@ -23,19 +52,30 @@ def find_wav_files(folder: Path) -> list[Path]:
 
 
 def inspect_folder(category: str, folder: Path) -> None:
+    """
+    Purpose:
+        Print a human-readable summary for one dataset category folder.
+
+    Parameters:
+        category: Display name (e.g., "leak").
+        folder: Folder path to inspect.
+
+    Returns:
+        None. Results are printed to stdout.
+    """
     print("\n" + "=" * 60)
-    print(f"类别：{category}")
-    print(f"目录：{folder}")
+    print(f"Category: {category}")
+    print(f"Directory: {folder}")
 
     if not folder.exists():
-        print("状态：目录不存在")
+        print("Status: directory does not exist")
         return
 
     wav_files = find_wav_files(folder)
-    print(f"WAV 文件数量：{len(wav_files)}")
+    print(f"WAV file count: {len(wav_files)}")
 
     if not wav_files:
-        print("没有发现 WAV 文件。")
+        print("No WAV files found.")
         return
 
     sample_rates = Counter()
@@ -56,30 +96,31 @@ def inspect_folder(category: str, folder: Path) -> None:
         except Exception as exc:
             failed_files.append((wav_path, str(exc)))
 
-    print(f"成功读取数量：{len(durations)}")
-    print(f"读取失败数量：{len(failed_files)}")
-    print(f"采样率分布：{dict(sample_rates)}")
-    print(f"声道数分布：{dict(channel_counts)}")
-    print(f"音频格式分布：{dict(subtypes)}")
+    print(f"Successfully read: {len(durations)}")
+    print(f"Failed to read: {len(failed_files)}")
+    print(f"Sample rate distribution: {dict(sample_rates)}")
+    print(f"Channel count distribution: {dict(channel_counts)}")
+    print(f"Subtype distribution: {dict(subtypes)}")
 
     if durations:
         total_seconds = sum(durations)
 
-        print(f"最短时长：{min(durations):.3f} 秒")
-        print(f"最长时长：{max(durations):.3f} 秒")
-        print(f"平均时长：{total_seconds / len(durations):.3f} 秒")
-        print(f"总时长：{total_seconds / 3600:.3f} 小时")
+        print(f"Minimum duration: {min(durations):.3f} s")
+        print(f"Maximum duration: {max(durations):.3f} s")
+        print(f"Average duration: {total_seconds / len(durations):.3f} s")
+        print(f"Total duration: {total_seconds / 3600:.3f} h")
 
     if failed_files:
-        print("\n前 10 个读取失败的文件：")
+        print("\nFirst 10 unreadable files:")
 
         for path, error in failed_files[:10]:
             print(f"- {path}")
-            print(f"  原因：{error}")
+            print(f"  Reason: {error}")
 
 
 def main() -> None:
-    print(f"数据集根目录：{DATASET_DIR}")
+    """Run the dataset sanity check for all configured categories."""
+    print(f"Dataset root: {DATASET_DIR}")
 
     for category, folder in FOLDERS.items():
         inspect_folder(category, folder)

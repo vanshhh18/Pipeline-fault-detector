@@ -1,3 +1,11 @@
+"""
+Paired statistics for frozen fusion vs wav2vec2 fine-tuned baseline.
+
+Purpose:
+    Compute calibration/error metrics and paired significance statistics for the
+    wav2vec2 fine-tuned baseline against the frozen project fusion.
+"""
+
 from __future__ import annotations
 
 """

@@ -1,3 +1,11 @@
+"""
+Re-run and verify the recorded wav2vec2 fine-tuning baseline.
+
+Purpose:
+    Reproduce the fine-tuned wav2vec2 verification result, persist weights and
+    per-sample probabilities, and check consistency with recorded metrics.
+"""
+
 from __future__ import annotations
 
 """

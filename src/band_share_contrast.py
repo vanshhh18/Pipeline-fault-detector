@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 """
 band_share_contrast.py
 
@@ -24,6 +22,8 @@ Outputs:
     results_signature/band_share_summary_extended.csv
     results_signature/noise_vs_noleak_band_contrast.csv
 """
+
+from __future__ import annotations
 
 import re
 from pathlib import Path

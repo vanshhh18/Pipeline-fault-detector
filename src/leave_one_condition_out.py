@@ -1,3 +1,11 @@
+"""
+Leave-one-condition-out (LOCO) generalization evaluation.
+
+Purpose:
+    Hold out one recording condition at a time, train on remaining conditions,
+    and evaluate transfer performance using the project's group-aware protocol.
+"""
+
 from __future__ import annotations
 
 """
